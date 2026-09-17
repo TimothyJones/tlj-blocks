@@ -1,8 +1,8 @@
 # @tlj-blocks/feedback-client
 
-A tiny, dependency-free connector for submitting user feedback to a
-[`@tlj-blocks/feedback-cdk`](../cdk) endpoint (a Lambda Function URL that emails feedback
-via SNS). Works in any browser or runtime with `fetch`.
+Submits user feedback to a [`@tlj-blocks/feedback-cdk`](../tlj-feedback-cdk) endpoint, which
+is a Lambda Function URL that emails the feedback through SNS. It has no
+dependencies and runs anywhere `fetch` exists.
 
 ## Install
 
@@ -18,7 +18,7 @@ import { submitFeedback } from "@tlj-blocks/feedback-client";
 await submitFeedback({
   endpoint: "https://<your-function-url>.lambda-url.us-east-1.on.aws/",
   feedback: {
-    type: "bug", // "bug" | "feature"
+    type: "bug", // "bug" or "feature"
     title: "Save button does nothing",
     description: "Clicking Save on the settings page has no effect.",
   },
@@ -27,8 +27,8 @@ await submitFeedback({
 
 ### With auth
 
-Pass a bearer token (or a function that returns one) and it is sent as
-`Authorization: Bearer <token>`:
+Pass a bearer token, or a function that returns one, and it goes out as an
+`Authorization: Bearer <token>` header.
 
 ```ts
 await submitFeedback({
@@ -40,8 +40,9 @@ await submitFeedback({
 
 ## API
 
-`submitFeedback(options)` — resolves on success, throws `FeedbackError` on
-invalid input or a non-OK response (`error.status` holds the HTTP status).
+`submitFeedback(options)` resolves when the endpoint accepts the feedback. It
+throws a `FeedbackError` on invalid input or a non-OK response, and
+`error.status` holds the HTTP status.
 
 | Option      | Type                                        | Notes                             |
 | ----------- | ------------------------------------------- | --------------------------------- |
