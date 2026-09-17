@@ -7,7 +7,8 @@
   "workspaces": [
     "packages/tlj-error-report",
     "packages/tlj-feedback/client",
-    "packages/tlj-feedback/cdk"
+    "packages/tlj-feedback/cdk",
+    "packages/tlj-billing-alarm"
   ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
