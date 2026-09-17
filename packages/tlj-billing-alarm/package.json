@@ -1,6 +1,6 @@
 {
   "name": "@tlj-blocks/billing-alarm-cdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "AWS CDK stack and construct that email you when your AWS bill crosses spend thresholds",
   "repository": {
     "type": "git",
