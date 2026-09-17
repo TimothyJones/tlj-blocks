@@ -2,18 +2,31 @@
   "name": "@tlj-blocks/billing-alarm-cdk",
   "version": "0.0.0",
   "description": "AWS CDK stack and construct that email you when your AWS bill crosses spend thresholds",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TimothyJones/tlj-blocks.git",
+    "directory": "packages/tlj-billing-alarm"
+  },
+  "homepage": "https://github.com/TimothyJones/tlj-blocks/tree/main/packages/tlj-billing-alarm#readme",
+  "bugs": {
+    "url": "https://github.com/TimothyJones/tlj-blocks/issues"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist",
     "src"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "pretest": "npm run build",
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm run clean && npm run build && npm test"
   },
   "peerDependencies": {
     "aws-cdk-lib": "^2.160.0",
