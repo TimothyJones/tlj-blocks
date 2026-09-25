@@ -15,8 +15,24 @@ export interface FeedbackProps {
    * An SNS email subscription is created for this address. After the first
    * deploy, AWS sends a one-time subscription-confirmation email here that
    * must be confirmed before any feedback is delivered.
+   *
+   * Optional when {@link topic} is given: the address is then subscribed to
+   * that topic, and leaving it out means the topic keeps only the
+   * subscribers it already has. One of the two is required.
    */
-  feedbackEmail: string;
+  feedbackEmail?: string;
+
+  /**
+   * An existing SNS topic to publish feedback to, instead of creating one.
+   *
+   * For an app that already has a notification topic, or wants to own the
+   * topic's lifecycle (its subscribers, its name, whether it is retained).
+   * The construct only publishes to it, and subscribes {@link feedbackEmail}
+   * when that is given too.
+   *
+   * @default - a new topic is created
+   */
+  topic?: sns.ITopic;
 
   /**
    * Display name for this app, used in the SNS topic's display name and as the
@@ -56,14 +72,18 @@ export interface FeedbackProps {
  * A self-contained feedback receiver for an AWS CDK app.
  *
  * Provisions, in your stack:
- * - an {@link sns.Topic} with an email subscription to `feedbackEmail`;
+ * - an {@link sns.Topic} with an email subscription to `feedbackEmail` (or
+ *   publishes to the `topic` you pass in);
  * - a {@link lambda.Function} (the handler is bundled into this package) that
  *   validates incoming feedback and publishes it to the topic; and
  * - a public {@link lambda.FunctionUrl} (CORS-enabled, `POST`) that the
  *   frontend calls.
  *
  * The endpoint accepts a JSON body of `{ type: "bug" | "feature", title,
- * description, email? }` and returns `{ success: true }` on success. Pair it
+ * description, email?, system? }` and returns `{ success: true }` on
+ * success; `system` is a flat record of what the reporter's app knows about
+ * its environment (version, OS, configuration), printed as its own section
+ * of the email. Pair it
  * with the `@tlj-blocks/feedback-client` package on the frontend, or POST to it
  * directly.
  *
@@ -91,7 +111,7 @@ export interface FeedbackProps {
  */
 export class Feedback extends Construct {
   /** The SNS topic feedback is published to. Subscribe more endpoints if needed. */
-  readonly topic: sns.Topic;
+  readonly topic: sns.ITopic;
   /** The receiver Lambda function. Exposed for adding alarms, env vars, etc. */
   readonly handler: lambda.Function;
   /** The public Function URL the client POSTs to. Read `.url` for the endpoint. */
@@ -102,15 +122,31 @@ export class Feedback extends Construct {
 
     const appName = props.appName ?? "App";
 
-    // The topic feedback is published to, with an email subscription. The
-    // subscription must be confirmed (one-time email) before delivery starts.
-    this.topic = new sns.Topic(this, "Topic", {
-      topicName: props.topicName,
-      displayName: `${appName} Feedback`,
-    });
-    this.topic.addSubscription(
-      new snsSubscriptions.EmailSubscription(props.feedbackEmail),
-    );
+    if (!props.topic && !props.feedbackEmail) {
+      throw new Error(
+        "Feedback needs somewhere to deliver to: give feedbackEmail, an existing topic, or both.",
+      );
+    }
+    if (props.topic && props.topicName) {
+      throw new Error(
+        "Feedback was given both a topic and a topicName — the name belongs to a topic this construct creates, and it was handed one.",
+      );
+    }
+
+    // The topic feedback is published to: the caller's, or one made here.
+    // An email subscription must be confirmed (one-time email) before
+    // delivery starts.
+    this.topic =
+      props.topic ??
+      new sns.Topic(this, "Topic", {
+        topicName: props.topicName,
+        displayName: `${appName} Feedback`,
+      });
+    if (props.feedbackEmail) {
+      this.topic.addSubscription(
+        new snsSubscriptions.EmailSubscription(props.feedbackEmail),
+      );
+    }
 
     // The receiver. The handler source is bundled into this package's `dist/`
     // at build time, so consumers don't need esbuild/bundling of their own.

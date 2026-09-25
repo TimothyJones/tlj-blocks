@@ -1,7 +1,16 @@
 {
   "name": "@tlj-blocks/feedback-client",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "Framework-agnostic data connector for submitting feedback to a tlj-feedback endpoint",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TimothyJones/tlj-blocks.git",
+    "directory": "packages/tlj-feedback-client"
+  },
+  "homepage": "https://github.com/TimothyJones/tlj-blocks/tree/main/packages/tlj-feedback-client#readme",
+  "bugs": {
+    "url": "https://github.com/TimothyJones/tlj-blocks/issues"
+  },
   "type": "module",
   "main": "dist/index.js",
   "module": "dist/index.js",
@@ -15,12 +24,16 @@
   "files": [
     "dist"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "sideEffects": false,
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "pretest": "npm run build",
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm run clean && npm run build && npm test"
   },
   "license": "MIT"
 }

@@ -75,3 +75,49 @@ test("validates the payload before sending", async () => {
   );
   assert.equal(called, false);
 });
+
+test("sends the reporter's email and the system record along", async () => {
+  let body;
+  const fakeFetch = async (_url, init) => {
+    body = JSON.parse(init.body);
+    return { ok: true, status: 200 };
+  };
+
+  await submitFeedback({
+    endpoint: "https://example.com/feedback",
+    feedback: {
+      type: "bug",
+      title: "T",
+      description: "D",
+      email: "me@example.com",
+      system: { "App version": "1.0.0", OS: "macos" },
+    },
+    fetch: fakeFetch,
+  });
+
+  assert.deepEqual(body, {
+    type: "bug",
+    title: "T",
+    description: "D",
+    email: "me@example.com",
+    system: { "App version": "1.0.0", OS: "macos" },
+  });
+});
+
+test("refuses a system record whose values aren't strings", async () => {
+  let called = false;
+  const fakeFetch = async () => {
+    called = true;
+    return { ok: true, status: 200 };
+  };
+
+  await assert.rejects(
+    submitFeedback({
+      endpoint: "https://example.com/feedback",
+      feedback: { type: "bug", title: "T", description: "D", system: { n: 1 } },
+      fetch: fakeFetch,
+    }),
+    FeedbackError,
+  );
+  assert.equal(called, false);
+});

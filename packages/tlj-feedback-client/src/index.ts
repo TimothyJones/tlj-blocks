@@ -10,6 +10,15 @@ export interface FeedbackPayload {
   type: FeedbackType;
   title: string;
   description: string;
+  /** The reporter's address, if they gave one; the email says who it's from. */
+  email?: string;
+  /**
+   * What the app knows about its environment — version, OS, configuration —
+   * as a flat record. The email prints it after the description, one
+   * `key: value` line each, in the order given; a value with line breaks
+   * is printed indented under its key.
+   */
+  system?: Record<string, string>;
 }
 
 /** A bearer token, or a (possibly async) function that returns one. */
@@ -103,4 +112,21 @@ function validateFeedback(feedback: FeedbackPayload): void {
   if (!feedback.description || !feedback.description.trim()) {
     throw new FeedbackError("feedback.description is required");
   }
+  if (feedback.email !== undefined && typeof feedback.email !== "string") {
+    throw new FeedbackError("feedback.email must be a string");
+  }
+  if (feedback.system !== undefined && !isStringRecord(feedback.system)) {
+    throw new FeedbackError(
+      "feedback.system must be an object whose values are strings",
+    );
+  }
+}
+
+function isStringRecord(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((entry) => typeof entry === "string")
+  );
 }

@@ -1,20 +1,35 @@
 {
   "name": "@tlj-blocks/feedback-cdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "AWS CDK construct that receives feedback via a Lambda Function URL and emails it through an SNS topic",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/TimothyJones/tlj-blocks.git",
+    "directory": "packages/tlj-feedback-cdk"
+  },
+  "homepage": "https://github.com/TimothyJones/tlj-blocks/tree/main/packages/tlj-feedback-cdk#readme",
+  "bugs": {
+    "url": "https://github.com/TimothyJones/tlj-blocks/issues"
+  },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
-    "dist"
+    "dist",
+    "!dist/message"
   ],
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
     "build:handler": "esbuild src/handler/index.ts --bundle --platform=node --target=node22 --format=cjs --outfile=dist/handler/index.js --external:@aws-sdk/*",
+    "build:message": "tsc -p tsconfig.message.json",
     "build:construct": "tsc -p tsconfig.build.json",
-    "build": "npm run build:handler && npm run build:construct",
+    "build": "npm run build:handler && npm run build:message && npm run build:construct",
     "typecheck": "tsc -p tsconfig.json",
     "clean": "rm -rf dist",
     "pretest": "npm run build",
-    "test": "node --test"
+    "test": "node --test",
+    "prepublishOnly": "npm run clean && npm run build && npm test"
   },
   "peerDependencies": {
     "aws-cdk-lib": "^2.160.0",

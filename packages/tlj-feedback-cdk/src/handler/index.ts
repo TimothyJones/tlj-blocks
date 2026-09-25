@@ -5,7 +5,8 @@
  * deployed by the construct — it is not a public entry point of the package.
  *
  * HTTP contract (POST, JSON):
- * - Request body: `{ type: "bug" | "feature", title, description, email? }`
+ * - Request body: `{ type: "bug" | "feature", title, description, email?,
+ *   system? }` — see {@link FeedbackBody} in message.ts
  * - `200 { success: true }` on success
  * - `400 { error: "ValidationError", message }` for a missing/invalid body
  * - `500 { error: "ConfigError" | "InternalError", message }` otherwise
@@ -20,17 +21,9 @@ import type {
   APIGatewayProxyResultV2,
 } from "aws-lambda";
 
+import { formatMessage, formatSubject, validateFeedback } from "./message";
+
 const sns = new SNSClient({});
-
-type FeedbackType = "bug" | "feature";
-
-interface FeedbackBody {
-  type: FeedbackType;
-  title: string;
-  description: string;
-  /** Optional reporter email; included in the notification when present. */
-  email?: string;
-}
 
 function json(statusCode: number, body: unknown): APIGatewayProxyResultV2 {
   return {
@@ -62,7 +55,7 @@ export async function handler(
     ? Buffer.from(event.body, "base64").toString("utf-8")
     : event.body;
 
-  let parsed: FeedbackBody;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
@@ -72,34 +65,19 @@ export async function handler(
     });
   }
 
-  if (
-    (parsed.type !== "bug" && parsed.type !== "feature") ||
-    !parsed.title ||
-    !parsed.description
-  ) {
-    return json(400, {
-      error: "ValidationError",
-      message: "Body must include type (bug|feature), title, and description",
-    });
+  const checked = validateFeedback(parsed);
+  if ("error" in checked) {
+    return json(400, { error: "ValidationError", message: checked.error });
   }
 
   const appName = process.env.FEEDBACK_APP_NAME ?? "App";
-  const typeLabel = parsed.type === "bug" ? "Bug Report" : "Feature Request";
-  const subject = `[${appName}] ${typeLabel}: ${parsed.title}`.slice(0, 100);
-  const message = [
-    `Type: ${typeLabel}`,
-    `From: ${parsed.email ?? "unknown"}`,
-    `Title: ${parsed.title}`,
-    "",
-    parsed.description,
-  ].join("\n");
 
   try {
     await sns.send(
       new PublishCommand({
         TopicArn: topicArn,
-        Subject: subject,
-        Message: message,
+        Subject: formatSubject(appName, checked.body),
+        Message: formatMessage(checked.body),
       }),
     );
     return json(200, { success: true });

@@ -1,10 +1,11 @@
 # @tlj-blocks/feedback-cdk
 
-An AWS CDK construct that stands up a feedback receiver you can drop into any
-CDK stack. It creates a Lambda behind a public
+An AWS CDK construct that adds a feedback receiver to any CDK stack. It
+creates a Lambda behind a public
 [Function URL](https://docs.aws.amazon.com/lambda/latest/dg/lambda-urls.html)
 that accepts `{ type, title, description }` posts and publishes them to an SNS
-topic, which emails an address you configure.
+topic. The topic is one the construct creates and emails to an address you
+configure, or one you already have.
 
 The Lambda handler is bundled into this package, so you do not need esbuild,
 Docker, or any bundling setup in your own app. Instantiate the construct and
@@ -31,7 +32,8 @@ Requires `aws-cdk-lib` 2.160.0 or later, for `lambda.Runtime.NODEJS_22_X`, and
 
 ## Quick start
 
-Add the construct to a stack. The only required prop is `feedbackEmail`.
+Add the construct to a stack. The only required prop is `feedbackEmail` (or
+`topic`, below).
 
 ```ts
 // lib/my-stack.ts
@@ -79,6 +81,22 @@ click "Confirm subscription". SNS delivers nothing until you do.
 Submit a test from your frontend, or with the `curl` below. The feedback should
 arrive by email.
 
+## Bring your own topic
+
+If your app already has a notification topic, or you want to own the topic's
+subscribers and lifecycle, pass the topic instead of an address:
+
+```ts
+import { Topic } from "aws-cdk-lib/aws-sns";
+
+const topic = new Topic(this, "Notifications");
+const feedback = new Feedback(this, "Feedback", { topic, appName: "MyApp" });
+```
+
+The construct then creates no topic and no subscription. It only publishes
+to yours. If you give `feedbackEmail` as well, the construct subscribes that
+address to your topic too. One of the two props is required.
+
 ## Wire up the frontend
 
 Give the `FeedbackUrl` to the [`@tlj-blocks/feedback-client`](../tlj-feedback-client):
@@ -107,13 +125,24 @@ Post to the Function URL with `Content-Type: application/json`:
   "type": "bug",
   "title": "Save button does nothing",
   "description": "Clicking Save on the settings page has no effect.",
-  "email": "reporter@example.com"
+  "email": "reporter@example.com",
+  "system": {
+    "App version": "1.4.0",
+    "OS": "macos (aarch64)",
+    "Settings": "{\n  \"theme\": \"dark\"\n}"
+  }
 }
 ```
 
 `type` is `"bug"` or `"feature"` and is required. `title` and `description` are
 required non-empty strings. `email` is optional, and the notification includes
 it when present.
+
+`system` is optional. It holds whatever the app knows about the reporter's
+environment, as a flat object of string values. The email prints it after the
+description under a `--- System ---` line, one `key: value` per entry in the
+order given. A value containing line breaks is printed indented under its key,
+so a block of JSON reads as JSON. A value that isn't a string is a `400`.
 
 The responses are:
 
@@ -131,13 +160,14 @@ curl -X POST "$FEEDBACK_URL" \
 
 ## Props
 
-| Prop             | Type             | Default       | Notes                                          |
-| ---------------- | ---------------- | ------------- | ---------------------------------------------- |
-| `feedbackEmail`  | `string`         | required      | Who receives the feedback emails.              |
-| `appName`        | `string`         | `"App"`       | Topic display name and email subject prefix.   |
-| `topicName`      | `string`         | generated     | Names the SNS topic.                           |
-| `allowedOrigins` | `string[]`       | `["*"]`       | CORS origins allowed to call the Function URL. |
-| `runtime`        | `lambda.Runtime` | `NODEJS_22_X` | Lambda runtime for the receiver.               |
+| Prop             | Type             | Default       | Notes                                                       |
+| ---------------- | ---------------- | ------------- | ----------------------------------------------------------- |
+| `feedbackEmail`  | `string`         | none          | Who receives the feedback emails. Required without `topic`. |
+| `topic`          | `sns.ITopic`     | a new topic   | Publish to this topic instead of creating one.              |
+| `appName`        | `string`         | `"App"`       | Topic display name and email subject prefix.                |
+| `topicName`      | `string`         | generated     | Names the SNS topic the construct creates.                  |
+| `allowedOrigins` | `string[]`       | `["*"]`       | CORS origins allowed to call the Function URL.              |
+| `runtime`        | `lambda.Runtime` | `NODEJS_22_X` | Lambda runtime for the receiver.                            |
 
 ## What the construct exposes
 
@@ -145,8 +175,9 @@ The underlying resources are public so you can extend them.
 
 `functionUrl` is the `lambda.FunctionUrl`. Read `.url` for the endpoint.
 
-`topic` is the `sns.Topic`. Add more subscribers to it, such as SMS or extra
-email addresses.
+`topic` is the `sns.ITopic`, either the one you passed in or the one the
+construct made. Add more subscribers to it, such as SMS or extra email
+addresses.
 
 `handler` is the `lambda.Function`. Use it to add alarms, metrics, environment
 variables, or log retention.
@@ -175,7 +206,8 @@ feedback.handler
 
 ## Resources created
 
-An `AWS::SNS::Topic`, an `AWS::SNS::Subscription` of protocol `email`, an
+An `AWS::SNS::Topic` (unless you passed one in), an `AWS::SNS::Subscription`
+of protocol `email` (when `feedbackEmail` is given), an
 `AWS::Lambda::Function` with an execution role that can call `sns:Publish` on
 that topic and nothing else, and an `AWS::Lambda::Url`.
 

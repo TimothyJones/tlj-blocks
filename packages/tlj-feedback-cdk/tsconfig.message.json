@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "declaration": false,
+    "declarationMap": false,
+    "outDir": "dist/message",
+    "rootDir": "src/handler"
+  },
+  "include": ["src/handler/message.ts"],
+  "exclude": ["dist", "test"]
+}

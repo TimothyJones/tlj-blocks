@@ -25,6 +25,31 @@ await submitFeedback({
 });
 ```
 
+### With the reporter's address and what the app knows
+
+`email` names who sent it. `system` is a flat record of what the app knows
+about its environment, such as its version, the OS and its configuration. The
+email prints it after the description, one line per entry, in the order given.
+A value with line breaks, such as a block of JSON, is printed indented under
+its key.
+
+```ts
+await submitFeedback({
+  endpoint,
+  feedback: {
+    type: "bug",
+    title: "Save button does nothing",
+    description: "Clicking Save on the settings page has no effect.",
+    email: "reporter@example.com",
+    system: {
+      "App version": "1.4.0",
+      OS: "macos (aarch64)",
+      Settings: JSON.stringify(settings, null, 2),
+    },
+  },
+});
+```
+
 ### With auth
 
 Pass a bearer token, or a function that returns one, and it goes out as an
@@ -44,11 +69,11 @@ await submitFeedback({
 throws a `FeedbackError` on invalid input or a non-OK response, and
 `error.status` holds the HTTP status.
 
-| Option      | Type                                        | Notes                             |
-| ----------- | ------------------------------------------- | --------------------------------- |
-| `endpoint`  | `string`                                    | Absolute feedback URL. Required.  |
-| `feedback`  | `{ type, title, description }`              | `type` is `"bug"` or `"feature"`. |
-| `authToken` | `string \| () => string \| Promise<string>` | Optional bearer token.            |
-| `fetch`     | `typeof fetch`                              | Defaults to `globalThis.fetch`.   |
-| `headers`   | `Record<string, string>`                    | Extra request headers.            |
-| `signal`    | `AbortSignal`                               | Optional cancellation signal.     |
+| Option      | Type                                            | Notes                                                                  |
+| ----------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
+| `endpoint`  | `string`                                        | Absolute feedback URL. Required.                                       |
+| `feedback`  | `{ type, title, description, email?, system? }` | `type` is `"bug"` or `"feature"`. `system` is `Record<string, string>`. |
+| `authToken` | `string \| () => string \| Promise<string>`     | Optional bearer token.                                                 |
+| `fetch`     | `typeof fetch`                                  | Defaults to `globalThis.fetch`.                                        |
+| `headers`   | `Record<string, string>`                        | Extra request headers.                                                 |
+| `signal`    | `AbortSignal`                                   | Optional cancellation signal.                                          |
