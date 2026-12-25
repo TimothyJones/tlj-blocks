@@ -7,6 +7,9 @@
  * HTTP contract (POST, JSON):
  * - Request body: `{ type: "bug" | "feature", title, description, email?,
  *   system? }` — see {@link FeedbackBody} in message.ts
+ * - Optional `Authorization: Bearer <JWT>` header: its `email` claim is printed
+ *   in the email as unverified. It does not authenticate the request, see
+ *   token.ts
  * - `200 { success: true }` on success
  * - `400 { error: "ValidationError", message }` for a missing, invalid or
  *   oversized body
@@ -29,6 +32,7 @@ import {
   MESSAGE_LIMIT_BYTES,
   validateFeedback,
 } from "./message";
+import { unverifiedTokenEmail } from "./token";
 
 const sns = new SNSClient({});
 
@@ -78,13 +82,20 @@ export async function handler(
   }
 
   // Fields within their own limits can still add up to more than SNS takes.
-  const message = formatMessage(checked.body);
+  let message = formatMessage(checked.body);
   if (!fitsMessageLimit(message)) {
     return json(400, {
       error: "ValidationError",
       message: `Feedback is too large: the resulting email must be at most ${MESSAGE_LIMIT_BYTES} bytes`,
     });
   }
+
+  // A token never fails a submission, so its line is dropped if it won't fit.
+  const withTokenEmail = formatMessage(
+    checked.body,
+    unverifiedTokenEmail(event.headers),
+  );
+  if (fitsMessageLimit(withTokenEmail)) message = withTokenEmail;
 
   const appName = process.env.FEEDBACK_APP_NAME ?? "App";
 
