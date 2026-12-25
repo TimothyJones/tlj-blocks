@@ -55,6 +55,14 @@ await submitFeedback({
 Pass a bearer token, or a function that returns one, and it goes out as an
 `Authorization: Bearer <token>` header.
 
+The `@tlj-blocks/feedback-cdk` endpoint does not authenticate the request with
+this token. If the token is a JWT with an `email` claim, the endpoint prints that
+address in the notification on a line labelled `Token email (unverified)`. It
+does not check the signature, so treat the address as a hint about who sent the
+feedback. It accepts feedback with a missing or invalid token too.
+
+The `email` claim is usually in an ID token. Many access tokens don't have one.
+
 ```ts
 await submitFeedback({
   endpoint,
@@ -73,7 +81,7 @@ throws a `FeedbackError` on invalid input or a non-OK response, and
 | ----------- | ----------------------------------------------- | ---------------------------------------------------------------------- |
 | `endpoint`  | `string`                                        | Absolute feedback URL. Required.                                       |
 | `feedback`  | `{ type, title, description, email?, system? }` | `type` is `"bug"` or `"feature"`. `system` is `Record<string, string>`. |
-| `authToken` | `string \| () => string \| Promise<string>`     | Optional bearer token.                                                 |
+| `authToken` | `string \| () => string \| Promise<string>`     | Optional bearer token. See [With auth](#with-auth).                    |
 | `fetch`     | `typeof fetch`                                  | Defaults to `globalThis.fetch`.                                        |
 | `headers`   | `Record<string, string>`                        | Extra request headers.                                                 |
 | `signal`    | `AbortSignal`                                   | Optional cancellation signal.                                          |

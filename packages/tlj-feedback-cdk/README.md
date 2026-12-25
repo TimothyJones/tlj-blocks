@@ -187,6 +187,20 @@ last limit applies to the finished email, including the indentation, so a post
 can meet every other limit and still exceed it. The subject line is cut to 99
 characters, and the full title is in the body of the email.
 
+You can also send an `Authorization: Bearer <token>` header. If the token is a
+JWT with a string `email` claim, the email gets an extra line under `From`:
+
+```text
+From (unverified): reporter@example.com
+Token email (unverified): account@example.com
+```
+
+The handler does not check the token's signature, so anyone can put any address
+in it. The header does not authenticate the request. If the token is missing or
+malformed, or its `email` is over 254 characters, the handler leaves the line
+out and accepts the feedback as usual. It never logs the token, and it does not
+read any other claim.
+
 The responses are:
 
 | Status | Body                                                 | When                             |

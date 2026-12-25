@@ -128,12 +128,19 @@ export function formatSubject(appName: string, body: FeedbackBody): string {
   );
 }
 
-/** The email's text: the headers, the description, then the system section. */
-export function formatMessage(body: FeedbackBody): string {
+/**
+ * The email's text: the headers, the description, then the system section.
+ *
+ * `tokenEmail` is the address from the caller's bearer token, already cleaned
+ * by token.ts. It gets its own line, so it can't be mistaken for the address
+ * the reporter typed. It is no more trustworthy than that one.
+ */
+export function formatMessage(body: FeedbackBody, tokenEmail?: string): string {
   const lines = [
     `Type: ${typeLabel(body.type)}`,
     // Whatever the reporter typed. Nothing checks that the address is theirs.
     `From (unverified): ${singleLine(body.email ?? "") || "unknown"}`,
+    ...(tokenEmail ? [`Token email (unverified): ${tokenEmail}`] : []),
     `Title: ${singleLine(body.title)}`,
     "",
     ...indentedLines(body.description),
@@ -161,7 +168,7 @@ export function fitsMessageLimit(message: string): boolean {
  * Untrusted text as one line. Line breaks, tabs and other control characters
  * become a space, so the words either side of them stay apart.
  */
-function singleLine(text: string): string {
+export function singleLine(text: string): string {
   return text
     .replace(BIDI_CONTROLS, "")
     .replace(/[\p{Cc}\u2028\u2029]+/gu, " ")

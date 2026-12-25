@@ -32,6 +32,11 @@ export interface SubmitFeedbackOptions {
   /**
    * Optional bearer token (or a function returning one). When provided it is
    * sent as `Authorization: Bearer <token>`.
+   *
+   * The `@tlj-blocks/feedback-cdk` endpoint does not authenticate the request
+   * with it. If the token is a JWT with an `email` claim, the endpoint prints
+   * that address in the notification, labelled as unverified because it does
+   * not check the signature.
    */
   authToken?: AuthTokenProvider;
   /** Optional `fetch` implementation. Defaults to `globalThis.fetch`. */
