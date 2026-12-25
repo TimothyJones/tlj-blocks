@@ -51,10 +51,14 @@ export interface FeedbackProps {
   topicName?: string;
 
   /**
-   * Allowed CORS origins for the Function URL. In a browser, requests from
-   * origins not listed here are blocked by the browser. Use specific origins
-   * (e.g. your app's domain plus `http://localhost:5173` for local dev) to
-   * avoid leaving the endpoint open to every site.
+   * Allowed CORS origins for the Function URL. Use specific origins (e.g. your
+   * app's domain plus `http://localhost:5173` for local dev) to stop other
+   * websites from submitting feedback through their visitors' browsers.
+   *
+   * This is not authentication. Only browsers enforce CORS, so scripts and
+   * tools such as curl can post whatever this is set to. The handler accepts
+   * only `application/json`, which makes browsers send a CORS preflight and
+   * check this list before they post.
    *
    * @default ["*"]
    */

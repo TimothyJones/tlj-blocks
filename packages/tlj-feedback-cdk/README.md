@@ -48,7 +48,8 @@ export class MyStack extends Stack {
     const feedback = new Feedback(this, "Feedback", {
       feedbackEmail: "team@example.com",
       appName: "MyApp",
-      // Lock CORS down to your real origins in production.
+      // The websites whose pages may post feedback. Browsers enforce this,
+      // other callers ignore it. See "Authentication" below.
       allowedOrigins: ["https://app.example.com", "http://localhost:5173"],
     });
 
@@ -118,7 +119,8 @@ await submitFeedback({
 
 You do not need the client. Any HTTP caller works.
 
-Post to the Function URL with `Content-Type: application/json`:
+Post to the Function URL with `Content-Type: application/json`. The handler
+rejects other methods and content types:
 
 ```json
 {
@@ -150,6 +152,8 @@ The responses are:
 | ------ | ---------------------------------------------------- | -------------------------------- |
 | `200`  | `{ "success": true }`                                | Published to SNS                 |
 | `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing or invalid body          |
+| `405`  | `{ "error": "MethodNotAllowed", "message": "..." }`  | Any method but `POST`            |
+| `415`  | `{ "error": "UnsupportedMediaType", ... }`           | Not sent as `application/json`   |
 | `500`  | `{ "error": "ConfigError" \| "InternalError", ... }` | Misconfig or SNS publish failure |
 
 ```sh
@@ -166,7 +170,7 @@ curl -X POST "$FEEDBACK_URL" \
 | `topic`          | `sns.ITopic`     | a new topic   | Publish to this topic instead of creating one.              |
 | `appName`        | `string`         | `"App"`       | Topic display name and email subject prefix.                |
 | `topicName`      | `string`         | generated     | Names the SNS topic the construct creates.                  |
-| `allowedOrigins` | `string[]`       | `["*"]`       | CORS origins allowed to call the Function URL.              |
+| `allowedOrigins` | `string[]`       | `["*"]`       | Origins browsers may post from. Not access control.         |
 | `runtime`        | `lambda.Runtime` | `NODEJS_22_X` | Lambda runtime for the receiver.                            |
 
 ## What the construct exposes
@@ -217,8 +221,18 @@ The Function URL is public. It uses `authType: NONE`, so anyone who has the URL
 can post feedback, which suits anonymous in-app feedback. The handler reads the
 optional `email` field from the body but does not verify who sent it.
 
+`allowedOrigins` is not authentication. It sets the Function URL's CORS policy,
+which only browsers enforce. Scripts and tools such as curl ignore it. Listing
+your own origins stops other websites from posting feedback through their
+visitors' browsers. The default, `["*"]`, lets any website do so.
+
+The handler accepts only `application/json` because browsers send a CORS
+preflight before a cross-origin JSON post, and block the post if the origin
+isn't allowed. They send some other types, such as `text/plain`, without asking
+first.
+
 If you need authenticated submissions, put your own authorizer or API Gateway in
-front of the handler, restrict `allowedOrigins`, or extend the construct.
+front of the handler, or extend the construct.
 
 ## Troubleshooting
 
