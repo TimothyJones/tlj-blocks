@@ -8,7 +8,8 @@
  * - Request body: `{ type: "bug" | "feature", title, description, email?,
  *   system? }` — see {@link FeedbackBody} in message.ts
  * - `200 { success: true }` on success
- * - `400 { error: "ValidationError", message }` for a missing/invalid body
+ * - `400 { error: "ValidationError", message }` for a missing, invalid or
+ *   oversized body
  * - `500 { error: "ConfigError" | "InternalError", message }` otherwise
  *
  * Environment variables (set by the construct):
@@ -21,7 +22,13 @@ import type {
   APIGatewayProxyResultV2,
 } from "aws-lambda";
 
-import { formatMessage, formatSubject, validateFeedback } from "./message";
+import {
+  fitsMessageLimit,
+  formatMessage,
+  formatSubject,
+  MESSAGE_LIMIT_BYTES,
+  validateFeedback,
+} from "./message";
 
 const sns = new SNSClient({});
 
@@ -70,6 +77,15 @@ export async function handler(
     return json(400, { error: "ValidationError", message: checked.error });
   }
 
+  // Fields within their own limits can still add up to more than SNS takes.
+  const message = formatMessage(checked.body);
+  if (!fitsMessageLimit(message)) {
+    return json(400, {
+      error: "ValidationError",
+      message: `Feedback is too large: the resulting email must be at most ${MESSAGE_LIMIT_BYTES} bytes`,
+    });
+  }
+
   const appName = process.env.FEEDBACK_APP_NAME ?? "App";
 
   try {
@@ -77,7 +93,7 @@ export async function handler(
       new PublishCommand({
         TopicArn: topicArn,
         Subject: formatSubject(appName, checked.body),
-        Message: formatMessage(checked.body),
+        Message: message,
       }),
     );
     return json(200, { success: true });

@@ -135,8 +135,9 @@ Post to the Function URL with `Content-Type: application/json`:
 ```
 
 `type` is `"bug"` or `"feature"` and is required. `title` and `description` are
-required non-empty strings. `email` is optional, and the notification includes
-it when present.
+required strings with at least one visible character. `email` is optional, and
+the notification includes it when present, labelled `From (unverified)` because
+nothing checks that the address belongs to the sender.
 
 `system` is optional. It holds whatever the app knows about the reporter's
 environment, as a flat object of string values. The email prints it after the
@@ -144,12 +145,53 @@ description under a `--- System ---` line, one `key: value` per entry in the
 order given. A value containing line breaks is printed indented under its key,
 so a block of JSON reads as JSON. A value that isn't a string is a `400`.
 
+The handler treats every field as untrusted. In `title`, `email` and the
+`system` keys, it turns line breaks, tabs and other control characters into
+spaces. It indents each line of the description by two spaces. This stops a
+sender from faking a header line or a `--- System ---` section. It also removes
+the Unicode bidirectional control characters that can reorder displayed text.
+For the request above, the email reads:
+
+```text
+Type: Bug Report
+From (unverified): reporter@example.com
+Title: Save button does nothing
+
+  Clicking Save on the settings page has no effect.
+
+--- System ---
+App version: 1.4.0
+OS: macos (aarch64)
+Settings:
+  {
+    "theme": "dark"
+  }
+```
+
+Each field has a size limit. Lengths are JavaScript string lengths, so most
+emoji count as two characters.
+
+| Field             | Limit                                    |
+| ----------------- | ---------------------------------------- |
+| `title`           | 200 characters                           |
+| `email`           | 254 characters                           |
+| `description`     | 20,000 characters                        |
+| `system`          | 50 entries                               |
+| Each `system` key | 100 characters                           |
+| Each `system` value | 20,000 characters |
+| Whole email       | 262,144 bytes of UTF-8, the limit in SNS |
+
+A post over a limit is a `400`, and `message` names the field and the limit. The
+last limit applies to the finished email, including the indentation, so a post
+can meet every other limit and still exceed it. The subject line is cut to 99
+characters, and the full title is in the body of the email.
+
 The responses are:
 
 | Status | Body                                                 | When                             |
 | ------ | ---------------------------------------------------- | -------------------------------- |
 | `200`  | `{ "success": true }`                                | Published to SNS                 |
-| `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing or invalid body          |
+| `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing, invalid or too large    |
 | `500`  | `{ "error": "ConfigError" \| "InternalError", ... }` | Misconfig or SNS publish failure |
 
 ```sh

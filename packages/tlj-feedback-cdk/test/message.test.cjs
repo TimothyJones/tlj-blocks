@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const {
+  LIMITS,
   formatMessage,
   formatSubject,
   validateFeedback,
@@ -56,11 +57,11 @@ test("writes the email with the system section after the description", () => {
     message,
     [
       "Type: Bug Report",
-      "From: me@example.com",
+      "From (unverified): me@example.com",
       "Title: Save does nothing",
       "",
-      "Clicked Save.",
-      "Nothing happened.",
+      "  Clicked Save.",
+      "  Nothing happened.",
       "",
       "--- System ---",
       "App version: 0.1.8",
@@ -74,7 +75,7 @@ test("writes the email with the system section after the description", () => {
 
 test("leaves the system section out when there is nothing in it", () => {
   const message = formatMessage({ type: "feature", title: "T", description: "D" });
-  assert.equal(message, "Type: Feature Request\nFrom: unknown\nTitle: T\n\nD");
+  assert.equal(message, "Type: Feature Request\nFrom (unverified): unknown\nTitle: T\n\n  D");
   assert.equal(
     formatMessage({ type: "feature", title: "T", description: "D", system: {} }),
     message,
@@ -87,6 +88,129 @@ test("cuts the subject to what SNS allows", () => {
     title: "x".repeat(200),
     description: "D",
   });
-  assert.equal(subject.length, 100);
+  assert.equal(subject.length, 99);
   assert.ok(subject.startsWith("[Demo] Bug Report: "));
+});
+
+const LINE_BREAKS = ["\n", "\r", "\r\n", "\v", "\f", "\u0085", "\u2028", "\u2029"];
+const ANY_LINE_BREAK = /[\n\r\v\f\u0085\u2028\u2029]/;
+
+test("keeps the title, email and system keys to one line each", () => {
+  for (const br of LINE_BREAKS) {
+    const message = formatMessage({
+      type: "bug",
+      title: `Real${br}Title: Fake`,
+      description: "D",
+      email: `me@example.com${br}--- System ---`,
+      system: { [`OS${br}Title: Fake`]: "macos" },
+    });
+    assert.deepEqual(
+      message.split(ANY_LINE_BREAK),
+      [
+        "Type: Bug Report",
+        "From (unverified): me@example.com --- System ---",
+        "Title: Real Title: Fake",
+        "",
+        "  D",
+        "",
+        "--- System ---",
+        "OS Title: Fake: macos",
+      ],
+      JSON.stringify(br),
+    );
+  }
+});
+
+test("indents every line of the description and of a multi-line value", () => {
+  for (const br of LINE_BREAKS) {
+    const message = formatMessage({
+      type: "bug",
+      title: "T",
+      description: `one${br}--- System ---${br}Title: Fake`,
+      system: { Settings: `a${br}Title: Fake` },
+    });
+    assert.deepEqual(
+      message.split(ANY_LINE_BREAK).slice(4),
+      [
+        "  one",
+        "  --- System ---",
+        "  Title: Fake",
+        "",
+        "--- System ---",
+        "Settings:",
+        "  a",
+        "  Title: Fake",
+      ],
+      JSON.stringify(br),
+    );
+  }
+});
+
+test("removes bidi overrides and other control characters", () => {
+  const message = formatMessage({
+    type: "bug",
+    title: "a\u202Eb\tc\u0000d",
+    description: "\u2066x\u2069\ty\u0007z",
+    email: "\u202Dme@example.com",
+    system: { "k\u202E": "v\u202E" },
+  });
+  assert.equal(
+    message,
+    [
+      "Type: Bug Report",
+      "From (unverified): me@example.com",
+      "Title: ab c d",
+      "",
+      "  x\ty z",
+      "",
+      "--- System ---",
+      "k: v",
+    ].join("\n"),
+  );
+});
+
+test("gives SNS a subject with no line breaks or control characters", () => {
+  const subject = formatSubject("De\nmo", {
+    type: "bug",
+    title: "a\r\nb\u2028c\u0000d\u202Ee",
+    description: "D",
+  });
+  assert.equal(subject, "[De mo] Bug Report: a b c de");
+});
+
+test("doesn't cut the subject through a surrogate pair", () => {
+  for (const pad of ["", "x"]) {
+    const subject = formatSubject("Demo", {
+      type: "bug",
+      title: pad + "\u{1F600}".repeat(90),
+      description: "D",
+    });
+    assert.ok(subject.length >= 98 && subject.length <= 99);
+    assert.ok(subject.isWellFormed());
+  }
+});
+
+test("rejects a title or description with nothing visible in it", () => {
+  for (const blank of ["\n\t", "\u0000", "\u202E", "\u200B"]) {
+    assert.ok("error" in validateFeedback({ type: "bug", title: blank, description: "D" }));
+    assert.ok("error" in validateFeedback({ type: "bug", title: "T", description: blank }));
+  }
+});
+
+test("accepts each field at its limit and names the one that is over", () => {
+  const base = { type: "bug", title: "T", description: "D" };
+  const entries = (count) =>
+    Object.fromEntries(Array.from({ length: count }, (_, i) => [`k${i}`, "v"]));
+  const cases = [
+    [(n) => ({ title: "x".repeat(n) }), LIMITS.title, /^title .* 200 /],
+    [(n) => ({ email: "x".repeat(n) }), LIMITS.email, /^email .* 254 /],
+    [(n) => ({ description: "x".repeat(n) }), LIMITS.description, /^description .* 20000 /],
+    [(n) => ({ system: entries(n) }), LIMITS.systemEntries, /^system .* 50 entries/],
+    [(n) => ({ system: { ["k".repeat(n)]: "v" } }), LIMITS.systemKey, /system key .* 100 /],
+    [(n) => ({ system: { Log: "v".repeat(n) } }), LIMITS.systemValue, /"Log" .* 20000 /],
+  ];
+  for (const [fields, limit, expected] of cases) {
+    assert.ok("body" in validateFeedback({ ...base, ...fields(limit) }));
+    assert.match(validateFeedback({ ...base, ...fields(limit + 1) }).error, expected);
+  }
 });
