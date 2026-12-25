@@ -150,6 +150,7 @@ The responses are:
 | ------ | ---------------------------------------------------- | -------------------------------- |
 | `200`  | `{ "success": true }`                                | Published to SNS                 |
 | `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing or invalid body          |
+| `429`  | set by Lambda, not the handler                        | Over the [concurrency limit](#concurrency-limit) |
 | `500`  | `{ "error": "ConfigError" \| "InternalError", ... }` | Misconfig or SNS publish failure |
 
 ```sh
@@ -168,6 +169,44 @@ curl -X POST "$FEEDBACK_URL" \
 | `topicName`      | `string`         | generated     | Names the SNS topic the construct creates.                  |
 | `allowedOrigins` | `string[]`       | `["*"]`       | CORS origins allowed to call the Function URL.              |
 | `runtime`        | `lambda.Runtime` | `NODEJS_22_X` | Lambda runtime for the receiver.                            |
+| `reservedConcurrency` | `number \| false` | `2`      | Limit on concurrent executions. See [below](#concurrency-limit). |
+
+## Concurrency limit
+
+The endpoint is public, so the construct reserves a concurrency of 2 for its
+Lambda. That is also the most the function can use, so a flood of requests
+can't use up the concurrency shared by the other functions in your account and
+region. Lambda answers requests over the limit with a `429`. It also limits the
+request rate to
+[10 per second for each unit reserved](https://docs.aws.amazon.com/lambda/latest/dg/urls-configuration.html#urls-throttling),
+so 20 per second by default.
+
+This caps the damage from a flood, but it is not per-client rate limiting. A
+flood can still crowd out genuine reports. To limit individual callers, put
+something that can in front of the endpoint, such as CloudFront with AWS WAF,
+and stop callers from reaching the Function URL directly.
+
+`@tlj-blocks/feedback-client` retries a `429` with exponential backoff. Other
+callers should do the same.
+
+Raise the limit if genuine reports are being throttled:
+
+```ts
+new Feedback(this, "Feedback", {
+  feedbackEmail: "team@example.com",
+  reservedConcurrency: 10,
+});
+```
+
+`reservedConcurrency: 0` turns the endpoint off. Every request gets a `429`.
+
+`reservedConcurrency: false` reserves nothing, which leaves the function without
+a limit of its own. You need this if your account can't spare the reservation:
+AWS requires
+[100 units to stay unreserved](https://docs.aws.amazon.com/lambda/latest/dg/configuration-concurrency.html#configuring-concurrency-reserved),
+and new accounts can have a quota lower than that. The deploy then fails with an
+error about `UnreservedConcurrentExecution` going below its minimum value. The
+better fix is to ask AWS for a higher concurrency quota and keep the limit.
 
 ## What the construct exposes
 
