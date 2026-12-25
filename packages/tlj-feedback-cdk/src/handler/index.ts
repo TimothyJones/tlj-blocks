@@ -8,8 +8,7 @@
  * - Request body: `{ type: "bug" | "feature", title, description, email?,
  *   system? }` — see {@link FeedbackBody} in message.ts
  * - `200 { success: true }` on success
- * - `400 { error: "ValidationError", message }` for a missing, invalid or
- *   oversized body
+ * - `400 { error: "ValidationError", message }` for a missing/invalid body
  * - `500 { error: "ConfigError" | "InternalError", message }` otherwise
  *
  * Environment variables (set by the construct):

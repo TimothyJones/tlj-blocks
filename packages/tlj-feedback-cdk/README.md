@@ -171,15 +171,15 @@ Settings:
 Each field has a size limit. Lengths are JavaScript string lengths, so most
 emoji count as two characters.
 
-| Field             | Limit                                    |
-| ----------------- | ---------------------------------------- |
-| `title`           | 200 characters                           |
-| `email`           | 254 characters                           |
-| `description`     | 20,000 characters                        |
-| `system`          | 50 entries                               |
-| Each `system` key | 100 characters                           |
-| Each `system` value | 20,000 characters |
-| Whole email       | 262,144 bytes of UTF-8, the limit in SNS |
+| Field               | Limit                                    |
+| ------------------- | ---------------------------------------- |
+| `title`             | 200 characters                           |
+| `email`             | 254 characters                           |
+| `description`       | 20,000 characters                        |
+| `system`            | 50 entries                               |
+| Each `system` key   | 100 characters                           |
+| Each `system` value | 20,000 characters                        |
+| Whole email         | 262,144 bytes of UTF-8, the limit in SNS |
 
 A post over a limit is a `400`, and `message` names the field and the limit. The
 last limit applies to the finished email, including the indentation, so a post
@@ -191,7 +191,7 @@ The responses are:
 | Status | Body                                                 | When                             |
 | ------ | ---------------------------------------------------- | -------------------------------- |
 | `200`  | `{ "success": true }`                                | Published to SNS                 |
-| `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing, invalid or too large    |
+| `400`  | `{ "error": "ValidationError", "message": "..." }`   | Missing or invalid body          |
 | `500`  | `{ "error": "ConfigError" \| "InternalError", ... }` | Misconfig or SNS publish failure |
 
 ```sh
