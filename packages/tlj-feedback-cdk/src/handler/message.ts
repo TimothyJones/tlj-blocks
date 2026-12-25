@@ -6,8 +6,9 @@
  *
  * Everything in a post is untrusted, and the email is plain text, so the
  * layout is the only thing telling the reader which lines the handler wrote.
- * Single-line fields are therefore flattened to one line, and multi-line text
- * is indented.
+ * Single-line fields are therefore flattened to one line, and the description
+ * and the whole system section are indented. Only lines the handler writes
+ * itself start at the left margin.
  */
 
 export type FeedbackType = "bug" | "feature";
@@ -21,8 +22,8 @@ export interface FeedbackBody {
   /**
    * What the reporter's app knows about its environment — version, OS,
    * configuration — as a flat record. Printed after the description, one
-   * `key: value` line each, in the order given. A value with line breaks
-   * is printed indented under its key. See {@link LIMITS} for the sizes
+   * indented `key: value` line each, in the order given. A value with line
+   * breaks is printed under its key, indented further. See {@link LIMITS} for the sizes
    * allowed.
    */
   system?: Record<string, string>;
@@ -142,9 +143,9 @@ export function formatMessage(body: FeedbackBody): string {
     lines.push("", "--- System ---");
     for (const [key, value] of system) {
       if (LINE_BREAK.test(value)) {
-        lines.push(`${singleLine(key)}:`, ...indentedLines(value));
+        lines.push(`  ${singleLine(key)}:`, ...indentedLines(value, "    "));
       } else {
-        lines.push(`${singleLine(key)}: ${singleLine(value)}`);
+        lines.push(`  ${singleLine(key)}: ${singleLine(value)}`);
       }
     }
   }
@@ -168,11 +169,11 @@ function singleLine(text: string): string {
 }
 
 /** Untrusted text as indented lines, which can't pass for a header or section. */
-function indentedLines(text: string): string[] {
+function indentedLines(text: string, indent = "  "): string[] {
   return text
     .replace(BIDI_CONTROLS, "")
     .split(LINE_BREAK)
-    .map((line) => `  ${line.replace(/[^\P{Cc}\t]/gu, " ")}`);
+    .map((line) => `${indent}${line.replace(/[^\P{Cc}\t]/gu, " ")}`);
 }
 
 function tooLong(field: string, limit: number): { error: string } {

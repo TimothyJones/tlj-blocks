@@ -64,11 +64,11 @@ test("writes the email with the system section after the description", () => {
       "  Nothing happened.",
       "",
       "--- System ---",
-      "App version: 0.1.8",
-      "Channel config:",
-      "  {",
-      '    "roster": []',
-      "  }",
+      "  App version: 0.1.8",
+      "  Channel config:",
+      "    {",
+      '      "roster": []',
+      "    }",
     ].join("\n"),
   );
 });
@@ -114,7 +114,7 @@ test("keeps the title, email and system keys to one line each", () => {
         "  D",
         "",
         "--- System ---",
-        "OS Title: Fake: macos",
+        "  OS Title: Fake: macos",
       ],
       JSON.stringify(br),
     );
@@ -137,11 +137,43 @@ test("indents every line of the description and of a multi-line value", () => {
         "  Title: Fake",
         "",
         "--- System ---",
-        "Settings:",
-        "  a",
-        "  Title: Fake",
+        "  Settings:",
+        "    a",
+        "    Title: Fake",
       ],
       JSON.stringify(br),
+    );
+  }
+});
+
+test("starts only the handler's own lines at the left margin", () => {
+  const hostile = [
+    "Type",
+    "From (unverified)",
+    "Token email (unverified)",
+    "Title",
+    "--- System ---",
+    "\nTitle",
+    "",
+  ];
+  for (const value of ["Fake", "Fake\nTitle: Fake\r--- System ---\u2028\u2028Type: Fake"]) {
+    const message = formatMessage({
+      type: "bug",
+      title: "Real",
+      description: `--- System ---\n${value}`,
+      email: "me@example.com",
+      system: Object.fromEntries(hostile.map((key) => [key, value])),
+    });
+    assert.deepEqual(
+      message.split(ANY_LINE_BREAK).filter((line) => !line.startsWith("  ")),
+      [
+        "Type: Bug Report",
+        "From (unverified): me@example.com",
+        "Title: Real",
+        "",
+        "",
+        "--- System ---",
+      ],
     );
   }
 });
@@ -164,7 +196,7 @@ test("removes bidi overrides and other control characters", () => {
       "  x\ty z",
       "",
       "--- System ---",
-      "k: v",
+      "  k: v",
     ].join("\n"),
   );
 });
