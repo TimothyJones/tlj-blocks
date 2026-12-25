@@ -1,5 +1,5 @@
 import { join } from "node:path";
-import { Duration } from "aws-cdk-lib";
+import { Duration, Token } from "aws-cdk-lib";
 import { Construct } from "constructs";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as sns from "aws-cdk-lib/aws-sns";
@@ -66,7 +66,28 @@ export interface FeedbackProps {
    * @default lambda.Runtime.NODEJS_22_X
    */
   runtime?: lambda.Runtime;
+
+  /**
+   * Concurrent executions reserved for the receiver function, which is also
+   * the most it can use. The endpoint is public, so without a limit a flood of
+   * requests could use up the concurrency shared by every function in the
+   * account and region. Requests over the limit get a `429`.
+   *
+   * This caps the damage from a flood. It is not per-client rate limiting: a
+   * flood can still crowd out genuine reports.
+   *
+   * `0` disables the endpoint: every request gets a `429`.
+   *
+   * `false` makes no reservation, so the function has no limit of its own. Use
+   * it if the deploy fails because the account's concurrency quota is too low:
+   * AWS requires 100 units to stay unreserved.
+   *
+   * @default 2
+   */
+  reservedConcurrency?: number | false;
 }
+
+const DEFAULT_RESERVED_CONCURRENCY = 2;
 
 /**
  * A self-contained feedback receiver for an AWS CDK app.
@@ -133,6 +154,18 @@ export class Feedback extends Construct {
       );
     }
 
+    const reservedConcurrency =
+      props.reservedConcurrency ?? DEFAULT_RESERVED_CONCURRENCY;
+    if (
+      reservedConcurrency !== false &&
+      !Token.isUnresolved(reservedConcurrency) &&
+      (!Number.isSafeInteger(reservedConcurrency) || reservedConcurrency < 0)
+    ) {
+      throw new Error(
+        `Feedback's reservedConcurrency must be a whole number of 0 or more, or false to reserve nothing; got ${String(reservedConcurrency)}.`,
+      );
+    }
+
     // The topic feedback is published to: the caller's, or one made here.
     // An email subscription must be confirmed (one-time email) before
     // delivery starts.
@@ -155,6 +188,8 @@ export class Feedback extends Construct {
       handler: "index.handler",
       code: lambda.Code.fromAsset(join(__dirname, "handler")),
       timeout: Duration.seconds(10),
+      reservedConcurrentExecutions:
+        reservedConcurrency === false ? undefined : reservedConcurrency,
       environment: {
         // Read by the handler at runtime — see src/handler/index.ts.
         FEEDBACK_TOPIC_ARN: this.topic.topicArn,
